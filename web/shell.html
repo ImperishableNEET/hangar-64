@@ -1,0 +1,42 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Hangar 64 · E1M1</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0e1013;color:#ede9db;font:15px system-ui,sans-serif}main{width:min(900px,96vw);margin:3vh auto}header,nav,footer{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}h1{font:bold clamp(28px,5vw,52px)/1 Arial,sans-serif;letter-spacing:-.06em;margin:0}b{color:#ffaa44}small,footer{font:12px monospace;letter-spacing:.08em;color:#adb4c0}button{font:600 14px system-ui;background:#25292f;border:1px solid #42464c;color:inherit;padding:10px 14px;border-radius:5px;cursor:pointer;touch-action:none;user-select:none}button:hover,button.on{background:#474e57}#stage{position:relative;background:black;display:grid;place-items:center;margin:16px auto;border:1px solid #333842;overflow:hidden;aspect-ratio:4/3;max-height:71vh}canvas,#poster{position:absolute;height:100%!important;width:100%!important;object-fit:contain;image-rendering:pixelated}#launch{z-index:2;background:#ffac41;color:#131415;font-size:17px;padding:13px 25px;box-shadow:0 4px 18px #0009}#poster{filter:brightness(.55)}#stage:fullscreen{max-height:none;border:0;margin:0}footer{margin-top:18px}#pad{display:flex;gap:5px;flex-wrap:wrap}#pad button{flex:1;white-space:nowrap}#msg{color:#ffb45d}summary{cursor:pointer}pre{white-space:pre-wrap;font-size:12px}details{color:#aaa;margin-top:20px}a{color:inherit}@media(max-width:600px){button{padding:9px 8px}main{margin:12px auto}#stage{margin:10px 0}footer{font-size:10px}}
+</style>
+<main><header><div><small>COMMODORE 64 &nbsp; / &nbsp; E1M1 / v0.2</small><h1>HANGAR <b>64</b></h1></div><nav><button id=stock>Stock</button><button id=flash>EasyFlash</button><button id=again>Reset</button><button id=audioBtn>Sound on</button><button id=full>Fullscreen</button></nav></header>
+<div id=stage><canvas id=screenEl width=384 height=272></canvas><img id=poster src="data:image/png;base64,@@POSTER@@" alt=""><button id=launch>▶ &nbsp; Play Hangar</button></div>
+<div id=pad><button data-k=6>A · Left</button><button data-k=4>W · Forward</button><button data-k=5>S · Back</button><button data-k=7>D · Right</button><button data-k=1>M · Map</button><button data-k=10>Shift · Strafe</button><button data-k=0>Space · Fire / Use</button></div>
+<footer><span id=msg>READY</span><span>IMPERISHABLE_NEET &nbsp; / &nbsp; VICE x64sc</span></footer>
+<details><summary>Field notes &amp; credits</summary><p>Head northeast from the blue carpet. Follow the computer room east, then turn south past the slime. Face doors and the final switch at close range and fire. Hold M to check the map. Purple marks your position, yellow marks the exit. Hold Shift and turn to strafe. Take the west alcove for an early shotgun. Kills restore eight rounds. Move off your tile when a shot approaches.</p><p>Local fan demake using your Doom IWAD. Runs the C64 program in <a href="https://github.com/libretro/vice-libretro">VICE</a> via <a href="https://github.com/EmulatorJS/EmulatorJS">EmulatorJS</a> core 4.2.3.</p><pre>@@LICENSE@@</pre></details></main>
+<script>@@JS@@</script>
+<script>
+const decode=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)),ef=location.hash=='#easyflash',program=decode(ef?'@@CRT@@':'@@PRG@@'),rom=ef?'/hangar.crt':'/stock.prg';
+document.querySelector(ef?'#flash':'#stock').classList.add('on');
+stock.onclick=()=>{location.hash='stock';location.reload()};flash.onclick=()=>{location.hash='easyflash';location.reload()};
+let emu,started=false,muted=false;
+const gains=[],originalConnect=AudioNode.prototype.connect;
+AudioNode.prototype.connect=function(dest,...args){
+ if(dest===this.context.destination){
+ let gain=this.context.createGain();gain.gain.value=muted?0:1;gains.push(gain);originalConnect.call(gain,dest);return originalConnect.call(this,gain,...args)}
+ return originalConnect.call(this,dest,...args)
+}; const contexts=[];
+window.AudioContext=class extends AudioContext{constructor(...args){super(...args);contexts.push(this)}};
+const setup=EJS_Runtime({canvas:screenEl,parent:stage,noInitialRun:true,wasmBinary:decode('@@WASM@@'),callbacks:{},getSavExt:()=>'.srm',printErr:console.debug}).then(m=>{
+ emu=m;const fs=m.FS;fs.mkdirTree('/home/web_user/.config/retroarch');fs.mkdirTree('/data/saves');fs.writeFile(rom,program);
+ fs.writeFile('/home/web_user/.config/retroarch/retroarch.cfg','video_smooth = false\naudio_latency = 80\nvideo_vsync = true\nsavefile_directory = "/data/saves"\n');
+});
+async function start(){
+ if(started)return;started=true;launch.hidden=true;msg.textContent='LOADING HANGAR.PRG';
+ try{await setup;poster.hidden=true;emu.callMain([rom]);emu._ejs_set_keyboard_enabled(0);
+ emu.cwrap('ejs_set_variable',null,['string','string'])('vice_mapper_y','RETROK_m');
+ emu.cwrap('ejs_set_variable',null,['string','string'])('vice_mapper_l','RETROK_LCTRL');audioState();let t=setInterval(()=>{if(emu._get_current_frame_count()>170){clearInterval(t);msg.textContent='PRESS SPACE OR FIRE TO START'}},150)}
+ catch(e){started=false;msg.textContent='VICE needs WebGL. Try a browser with graphics acceleration enabled.';console.error(e)}
+}
+function audioState(){for(let ctx of contexts)ctx.resume();for(let g of gains)g.gain.value=muted?0:1;audioBtn.textContent=muted?'Sound off':'Sound on'}
+launch.onclick=start;again.onclick=()=>location.reload();audioBtn.onclick=()=>{muted=!muted;audioState()};full.onclick=()=>document.fullscreenElement?document.exitFullscreen():stage.requestFullscreen();
+const binds={KeyW:4,KeyS:5,KeyA:6,KeyD:7,ArrowUp:4,ArrowDown:5,ArrowLeft:6,ArrowRight:7,Space:0,KeyM:1,ShiftLeft:10,ShiftRight:10};
+const held=new Set;
+function input(k,on){if(!started||!emu)return;emu._simulate_input(0,k,+on);if(on){held.add(k);if(!muted)contexts.forEach(c=>{if(c.state=='suspended')c.resume()});if(k==0)msg.textContent='E1M1  /  HANGAR'}else held.delete(k);document.querySelector('[data-k="'+k+'"]').classList.toggle('on',on)}
+for(const e of ['keydown','keyup'])window.addEventListener(e,ev=>{if(!(ev.code in binds)||ev.ctrlKey||ev.metaKey||ev.altKey)return;ev.preventDefault();if(ev.repeat)return;if(!started&&ev.code=='Space')return start();input(binds[ev.code],e=='keydown')},true);
+window.onblur=()=>{for(const k of held)input(k,false)};
+for(const el of pad.children){el.onpointerdown=e=>{e.preventDefault();el.setPointerCapture(e.pointerId);input(+el.dataset.k,true)};el.onlostpointercapture=()=>input(+el.dataset.k,false);el.oncontextmenu=e=>e.preventDefault()}
+</script></html>
