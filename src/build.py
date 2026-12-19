@@ -115,7 +115,7 @@ def sprite(k,w,accent):
  if w==12:
   pix=np.where((a[:,:,0].astype(int)>a[:,:,1]*1.35)&(a[:,:,3]>90),2,np.where(g>90,3,pix))
   pix[3,5:7]=2
-  if k=='STFST00':
+  if k.startswith('STF'):
    pix=np.where(a[:,:,3]<95,0,np.where(g<65,1,np.where(g<155,2,3)))
  for i in range(0,w,12):sprites.extend(pack(pix[:,i:i+12])+b'\0')
 for k in ('PISGA0','SHTGA0'):sprite(k,24,8)
@@ -130,6 +130,13 @@ for k in ('PISGA0','SHTGA0'):
     u=x+5;offset=len(sprites)-128+(u//12)*64+3*y+(u%12)//4
     sprites[offset]|=3<<(6-2*(u%4))
 Path('sprites.bin').write_bytes(sprites)
+# Keep the original face slot. The VIC sees character ROM over the frame
+# library, so the CPU copies the selected expression to that slot.
+sprites.clear()
+for k in ('STFST00','STFST01','STFST02','STFKILL0','STFOUCH0',
+          'STFEVL0','STFST20','STFST40','STFDEAD0'):
+ sprite(k,12,10)
+Path('faces.bin').write_bytes(sprites)
 # Choose a common dictionary for all scaled wall patches.
 from scipy.cluster.vq import kmeans2,vq
 tiles=[];strips=[]

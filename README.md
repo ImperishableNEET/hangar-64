@@ -1,5 +1,7 @@
 # Hangar 64
 
+[**Play Stock**](https://imperishableneet.github.io/hangar-64/pages/#stock) · [**Play EasyFlash**](https://imperishableneet.github.io/hangar-64/pages/#easyflash)
+
 **Doom E1M1 on a Commodore 64** · Imperishable_NEET · v0.2
 
 <p align="center"><img src="media/title.png" width="576" alt="Hangar 64 title screen in VICE, dedicated to the Angry Video Game Nerd"></p>
@@ -12,6 +14,14 @@ What can a 6510 and three SID voices do with the first level of Doom? Hangar 64 
 | 8 texture columns × 16 wall scales | 16 texture columns × 48 wall scales |
 
 [Build the game](#build-the-game) · [Controls](#controls) · [Prototypes](#prototypes) · [Release](https://github.com/ImperishableNEET/hangar-64/releases/tag/v0.2)
+
+## Play in your browser
+
+Open the [GitHub Pages player](https://imperishableneet.github.io/hangar-64/pages/) and drop your PC **doom.wad** onto the page or select **Choose WAD**. Press Space when the title appears. Switch between Stock and EasyFlash without reselecting your file. Switching resets the game. Save PRG and Save CRT export the programs for your own C64 or emulator.
+
+The browser reads the file locally. A worker builds the map, graphics, nine HUD expressions and SID score in memory. No WAD or converted game data is sent to a server. The player fetches checksum-pinned VICE and 7-Zip components from jsDelivr. Reloading discards the session. Use a current WebGL browser with OffscreenCanvas. The desktop builder below also creates a self-contained offline player.
+
+Browser texture quantization and font rendering differ from the desktop build. The [template generator](pages/templates.py) assembles engine code with blank game-data slots and takes no WAD. After changing assembly, regenerate the templates with **python pages/templates.py /path/to/KickAss.jar** and check the data offsets in the worker.
 
 ## Build the game
 

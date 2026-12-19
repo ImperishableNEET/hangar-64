@@ -137,6 +137,9 @@ restart:
  sta tick
  sta cool
  sta hurt
+ sta pickupTime
+ lda #255
+ sta lastFace
  ldx #count-1
 !:
  lda firstx,x
@@ -457,9 +460,9 @@ stop:
  lda #0
  sta $d40b
  sta $d412
- lda #0
- sta $d015
  sta $d404
+ lda #4
+ sta $d015
 !:
  jsr input
  and #16
@@ -787,6 +790,8 @@ pickup:
  lda #100
  sta hp
 take:
+ lda #16
+ sta pickupTime
  lda #0
  sta (row),y
  jsr pickupSound
@@ -799,6 +804,8 @@ danger:
  beq damage
  jmp done
 damage:
+ lda #7
+ sta hurt
  jsr hurtSound
  lda hp
  beq done
@@ -819,6 +826,7 @@ clear:
  sec
  rts
 panel:
+ jsr face
  jsr ammoHud
  lda gun
  clc
@@ -1034,3 +1042,75 @@ firstx: .byte 28,28,38,9,42,46,39,36,44,40,40
 
 
 .import source "effects.asm"
+
+// Face library resides under the VIC character ROM. Copy only when the
+// expression changes, keeping sprite 2 at $2a00 throughout.
+*=$1d20
+pickupTime: .byte 0
+lastFace: .byte 255
+glance: .byte 0,1,0,0,2,0,1,2
+face:
+ lda hp
+ bne !+
+ lda #8
+ bne show
+!:
+ lda hurt
+ beq !+
+ dec hurt
+ lda #4
+ bne show
+!:
+ lda pickupTime
+ beq !+
+ dec pickupTime
+ lda #5
+ bne show
+!:
+ lda cool
+ beq !+
+ lda #3
+ bne show
+!:
+ lda hp
+ cmp #25
+ bcs !+
+ lda #7
+ bne show
+!:
+ cmp #60
+ bcs !+
+ lda #6
+ bne show
+!:
+ lda tick
+ lsr
+ lsr
+ lsr
+ and #7
+ tax
+ lda glance,x
+show:
+ cmp lastFace
+ beq unchanged
+ sta lastFace
+ tax
+ lda faceLow,x
+ sta ptr
+ lda faceHigh,x
+ sta ptr+1
+ lda faceColor,x
+ sta $d029
+ ldy #62
+!:
+ lda (ptr),y
+ sta $2a00,y
+ dey
+ bpl !-
+unchanged:
+ rts
+faceLow: .fill 9,<(faces+i*64)
+faceHigh: .fill 9,>(faces+i*64)
+faceColor: .byte 10,10,10,10,2,10,10,2,2
+*=$1dc0
+faces: .import binary "faces.bin"
