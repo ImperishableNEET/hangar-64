@@ -4,13 +4,13 @@
 
 **Doom E1M1 on a Commodore 64** · Imperishable_NEET · v0.2
 
-<p align="center"><img src="media/title.png" width="576" alt="Hangar 64 title screen in VICE, dedicated to the Angry Video Game Nerd"></p>
+<p align="center"><img src="media/browser-title.png" width="576" alt="Hangar 64 title screen in the browser player, dedicated to the Angry Video Game Nerd"></p>
 
 What can a 6510 and three SID voices do with the first level of Doom? Hangar 64 turns a local copy of `doom.wad` into two playable C64 programs. Both trace the walls in real time. The cartridge spends its extra storage on finer texture detail and more steps between near and distant walls.
 
 | Stock · 64 KB | EasyFlash · banked cartridge |
 |:--:|:--:|
-| ![Stock gameplay in the starting room](media/stock.png) | ![EasyFlash gameplay by the blue carpet](media/easyflash.png) |
+| ![Stock gameplay in the starting room](media/browser-stock.png) | ![EasyFlash gameplay by the blue carpet](media/browser-easyflash.png) |
 | 8 texture columns × 16 wall scales | 16 texture columns × 48 wall scales |
 
 [Build the game](#build-the-game) · [Controls](#controls) · [Prototypes](#prototypes) · [Release](https://github.com/ImperishableNEET/hangar-64/releases/tag/v0.2)
