@@ -17,6 +17,7 @@ r[0xdc01]=255
 r[0xdc00]=255
 cpu.pc=sym['restart']
 until('frame')
+r[0xd01a]=0 # The CPU-only harness does not generate raster IRQs.
 frames=[]
 def run(key):
  c=until('controls')

@@ -130,6 +130,14 @@ for k in ('PISGA0','SHTGA0'):
     u=x+5;offset=len(sprites)-128+(u//12)*64+3*y+(u%12)//4
     sprites[offset]|=3<<(6-2*(u%4))
 Path('sprites.bin').write_bytes(sprites)
+sprites.clear()
+for k in ('POSSB1','TROOB1'):
+ sprite(k,12,2)
+Path('walk.bin').write_bytes(sprites)
+sprites.clear()
+for k in ('POSSC1','TROOC1','POSSE1','TROOE1'):
+ sprite(k,12,2)
+Path('motion.bin').write_bytes(sprites)
 # Keep the original face slot. The VIC sees character ROM over the frame
 # library, so the CPU copies the selected expression to that slot.
 sprites.clear()

@@ -3,7 +3,7 @@ for n in ('stock','cart'):
  a=Path(n+'.asm').read_text().replace('.import source "engine.asm"',Path('engine.asm').read_text())
  a=a.replace(' jsr waitfire\nrestart:', ' jsr delay\nrestart:').replace(' jsr controls',' jsr playback')
  a+="""
-*=$3ba0
+*=$3d40
 delay:
  ldx #150
 !:
@@ -29,7 +29,7 @@ playback:
  inc playback+2
 !:
  rts
-*=$3c00
+*=$3d6c
 seq: .import binary "demo.bin"
 """.replace(' ldx #150',' ldx #150\ndelayloop:')
  Path(n+'demo.asm').write_text(a)

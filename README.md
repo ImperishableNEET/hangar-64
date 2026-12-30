@@ -2,7 +2,7 @@
 
 [**Play Stock**](https://imperishableneet.github.io/hangar-64/pages/#stock) · [**Play EasyFlash**](https://imperishableneet.github.io/hangar-64/pages/#easyflash)
 
-**Doom E1M1 on a Commodore 64** · Imperishable_NEET · v0.2
+**Doom E1M1 on a Commodore 64** · Imperishable_NEET · v0.3
 
 <p align="center"><img src="media/browser-title.png" width="576" alt="Hangar 64 title screen in the browser player, dedicated to the Angry Video Game Nerd"></p>
 
@@ -10,10 +10,24 @@ What can a 6510 and three SID voices do with the first level of Doom? Hangar 64 
 
 | Stock · 64 KB | EasyFlash · banked cartridge |
 |:--:|:--:|
-| ![Stock gameplay in the starting room](media/browser-stock.png) | ![EasyFlash gameplay by the blue carpet](media/browser-easyflash.png) |
+| ![Stock gameplay in the starting room](media/stock-v03.png) | ![EasyFlash gameplay by the blue carpet](media/easyflash-v03.png) |
+| ![Stock enemy animation](media/stock-v03.gif) | ![EasyFlash enemy animation](media/easyflash-v03.gif) |
 | 8 texture columns × 16 wall scales | 16 texture columns × 48 wall scales |
 
-[Build the game](#build-the-game) · [Controls](#controls) · [Prototypes](#prototypes) · [Release](https://github.com/ImperishableNEET/hangar-64/releases/tag/v0.2)
+[Build the game](#build-the-game) · [Controls](#controls) · [Prototypes](#prototypes) · [Release](https://github.com/ImperishableNEET/hangar-64/releases/tag/v0.3)
+
+## Enemy animation and performance
+
+Zombies and imps cycle through three walking poses. The attacking enemy winds up and fires while the others keep moving. Doomguy's nine expressions respond to combat, pickups and health.
+
+The renderer keeps the ray's X position in a register, skips repeated cell reads and reuses the view until the camera, turning mode or world changes. It also skips redundant color and HUD writes. A raster timer limits cached updates to one every two video frames.
+
+| Stock, 659 scripted updates | Previous build | v0.3 |
+| --- | ---: | ---: |
+| Average CPU cycles | 44,149 | 38,368 |
+| Slowest update | 94,778 | 80,484 |
+
+The screen, color RAM, map and tracked game state matched on every update. The GIFs show the new sprite animation in VICE.
 
 ## Play in your browser
 
@@ -71,7 +85,7 @@ From the blue carpet, head northeast. Cross the computer room eastward, then tur
 - [The SID player](src/extras.asm) fits a two-voice arrangement of the full 96-second D_E1M1 sequence into two 1 KB event streams. [Six raster-timed effects](src/effects.asm) share the remaining voice.
 - [The route test](src/route.py) feeds controls to the assembled Stock code in py65. Add `--test` to build `stockdemo.prg` and `demo.crt` for hands-off playback in VICE.
 
-Both replays reached the exit in PAL VICE 3.10 with 70 health and 7 of 11 enemies killed. The scripted Stock route averaged about 44,000 CPU cycles per update, down from about 94,300 in v0.1. Those counts exclude interrupt handling, input polling and VIC-II bus contention. Physical hardware remains untested.
+Both replays reached the exit in PAL VICE 3.10 with 70 health and 7 of 11 enemies killed. The py65 cycle counts exclude raster waits, interrupt handling, input polling and VIC-II bus contention. Physical hardware remains untested.
 
 ## Prototypes
 

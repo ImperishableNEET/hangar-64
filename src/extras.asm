@@ -12,6 +12,8 @@ init:
  sta timer
  sta $2f
  sta $30
+ sta $39
+ sta $3a
  sta $31
  sta $33
  sta $35
@@ -50,6 +52,7 @@ init:
 irq:
  lda #1
  sta $d019
+ inc $39
  jsr soundTick
  jsr latch
  jsr riff
@@ -113,15 +116,22 @@ ammoHud:
  lda #6
  sta ammo
 !:
+ lda ammo
+ cmp lastAmmo
+ beq !+
+ sta lastAmmo
+ ldy #88
+ jmp number
+!:
+ rts
+initAmmo:
  ldx #3
 !:
  lda ammotext,x
  sta hud+80+2,x
  dex
  bpl !-
- lda ammo
- ldy #88
- jmp number
+ rts
 patrol:
  lda tick
  and #3
@@ -162,7 +172,7 @@ west:
  sta (row),y
  pla
  sta foex,x
- rts
+ jmp dirty
 bounce:
  lda facing,x
  eor #1
@@ -184,6 +194,8 @@ threat:
  sta oldy
  lda dir
  sta olddir
+ lda $3b
+ sta $3c
  jsr incomingSound
  lda #11
  sta timer
@@ -291,6 +303,8 @@ nextcol:
  bcs pair
  rts
 pair:
+ lda #255
+ sta colors,x
  .for(var i=0;i<20;i++){
  lda $0400-1+i*40,x
  sta $0400+i*40,x
@@ -307,3 +321,127 @@ pitch: .import binary "pitch.bin"
 *=$3b50
 lead:
  :stream($4c00,$33,$38,$36,$d40e,$40)
+
+// Cache routines in the unused tail of the title bitmap.
+*=$bf40
+.pseudopc $c500 {
+ .label colors=$c400
+ .label lastAmmo=colors+40
+ .label lastHealth=colors+41
+ .label lastKills=colors+42
+ .label lastAction=colors+43
+ .label view=colors+44
+invalidate:
+ lda #255
+ ldx #49
+!:
+ sta colors,x
+ dex
+ bpl !-
+ rts
+dirty:
+ lda #255
+ sta view
+ rts
+viewChanged:
+ lda $30
+ cmp view+6
+ bne changed
+ ldx #5
+!:
+ lda px,x
+ cmp view,x
+ bne changed
+ dex
+ bpl !-
+ lda #0
+ rts
+changed:
+ lda $30
+ sta view+6
+ ldx #5
+!:
+ lda px,x
+ sta view,x
+ dex
+ bpl !-
+ lda #1
+ rts
+hudChanged:
+ lda hp
+ cmp lastHealth
+ bne redrawHud
+ lda kills
+ cmp lastKills
+ bne redrawHud
+ lda action
+ cmp lastAction
+ bne redrawHud
+ rts
+redrawHud:
+ lda hp
+ sta lastHealth
+ lda kills
+ sta lastKills
+ lda action
+ sta lastAction
+ lda #1
+ rts
+
+}
+*=$2b80
+.import binary "walk.bin"
+*=$3c00
+.import binary "motion.bin"
+*=$3ba0
+enemyPose:
+ cpx $3c
+ bne walkingPose
+ lda timer
+ cmp #7
+ bcs attacking
+ cmp #4
+ bcs windup
+walkingPose:
+ txa
+ asl
+ clc
+ adc tick
+ lsr
+ lsr
+ and #3
+ beq idle
+ cmp #2
+ beq stride
+ lda #174
+ bne pose
+stride:
+ lda #240
+ bne pose
+windup:
+ lda #242
+ bne pose
+attacking:
+ lda #166
+ bne pose
+idle:
+ lda #164
+pose:
+ clc
+ adc kind,x
+ rts
+pace:
+ // Limit cached views to one update per two raster interrupts.
+ lda $d01a
+ and #1
+ beq readyFrame
+waitFrame:
+ lda $39
+ sec
+ sbc $3a
+ cmp #2
+ bcc waitFrame
+readyFrame:
+ lda $39
+ sta $3a
+ rts

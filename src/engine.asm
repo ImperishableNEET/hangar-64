@@ -138,6 +138,14 @@ restart:
  sta cool
  sta hurt
  sta pickupTime
+ ldx #0
+!:
+ lda $bf40,x
+ sta $c500,x
+ inx
+ cpx #192
+ bne !-
+ jsr invalidate
  lda #255
  sta lastFace
  ldx #count-1
@@ -186,6 +194,7 @@ restart:
  sta $d800+840,x
  dex
  bpl !loop-
+ jsr initAmmo
  lda #15
  sta $d418
  jsr resetSound
@@ -197,9 +206,14 @@ frame:
  jsr patrol
  lda #0
  sta $d020
+ jsr pace
+ jsr viewChanged
+ bne redraw
+ jmp displayActors
+redraw:
+ lda #0
  sta action
  sta aim
- sta seen
  lda #255
  sta closest
  ldx #count-1
@@ -217,44 +231,71 @@ ray:
  clc
  adc dir
  tax
+ // Patch the four fixed-point increments once per ray.
+ lda dx,x
+ sta stepXlo+1
+ lda signx,x
+ sta stepXhi+1
+ lda dy,x
+ sta stepYlo+1
+ lda signy,x
+ sta stepYhi+1
  lda fx
  sta rx
  lda fy
  sta ry
- lda px
- sta tx
- lda py
- sta ty
+ ldx px
+ ldy py
+ sty ty
+ lda rowslo,y
+ sta row
+ lda rowshi,y
+ sta row+1
  lda #0
  sta dist
  sta floor
  sta last
 step:
  inc dist
- lda tx
- sta side
- lda dx,x
+ stx side
+ lda rx
  clc
- adc rx
+stepXlo:
+ adc #0
  sta rx
- lda tx
- adc signx,x
- sta tx
- lda dy,x
+ txa
+stepXhi:
+ adc #0
+ tax
+ lda ry
  clc
- adc ry
+stepYlo:
+ adc #0
  sta ry
  lda ty
- adc signy,x
+stepYhi:
+ adc #0
+ cmp ty
+ bne newRow
+ cpx side
+ bne lookup
+ lda dist
+ cmp #1
+ bne step
+ beq lookup
+newRow:
  sta ty
  tay
  lda rowslo,y
  sta row
  lda rowshi,y
  sta row+1
- ldy tx
+lookup:
+ txa
+ tay
  lda (row),y
  beq step
+ stx tx
  cmp #9
  bcc hit
  cmp #16
@@ -373,9 +414,13 @@ u:
  }
  ldy tile
  jsr shade
+ cmp colors,x
+ beq sameTint
+ sta colors,x
  .for(var i=0;i<20;i++){
  sta $d800+i*40,x
  }
+sameTint:
  ldy floor
  bne !+
  jmp nofloor
@@ -398,6 +443,8 @@ acid:
  lda #13
 acidcolor:
  sta temp
+ lda #255
+ sta colors,x
  .for(var i=11;i<20;i++){
  lda $0400+i*40,x
  cmp #4
@@ -426,6 +473,11 @@ nofloor:
  lda #2
 !:
  sta $d800+379
+ lda #255
+ sta colors+19
+displayActors:
+ lda #0
+ sta seen
  jsr actors
  jsr threat
  jsr automap
@@ -548,6 +600,7 @@ next:
  jmp skip
 !:
  inc seen
+ stx $3b
  ldy slots
  cpy #7
  bcc !+
@@ -556,22 +609,17 @@ next:
  lda bits,y
  ora mask
  sta mask
- lda kind,x
- clc
- adc #164
+ jsr enemyPose
  sta $07f8,y
  lda #10
  sta $d027,y
- lda tick
- and #15
- cmp #13
+ cpx $3c
+ bne !+
+ lda timer
+ cmp #8
  bcc !+
  lda #7
  sta $d027,y
- lda $07f8,y
- clc
- adc #2
- sta $07f8,y
 !:
  lda depth,x
  cmp #8
@@ -656,6 +704,7 @@ update:
  ldy ax
  lda #0
  sta (row),y
+ jsr dirty
  jsr doorSound
  jmp move
 shoot:
@@ -686,6 +735,7 @@ kill:
  ldy foex,x
  lda #0
  sta (row),y
+ jsr dirty
  inc kills
  jsr reward
 move:
@@ -794,6 +844,7 @@ take:
  sta pickupTime
  lda #0
  sta (row),y
+ jsr dirty
  jsr pickupSound
 danger:
  lda tick
@@ -848,6 +899,14 @@ panel:
 !:
  sta $d001
  sta $d003
+ jmp updateHud
+*=$bfa4
+.pseudopc $c564 {
+updateHud:
+ jsr hudChanged
+ bne !+
+ rts
+!:
  lda #194
  sta hud+10
  lda hp
@@ -890,24 +949,7 @@ showexit:
  dex
  bpl !-
  rts
-number:
- ldx #221
-!:
- cmp #10
- bcc !+
- sbc #10
- inx
- bne !-
-!:
- pha
- txa
- sta hud,y
- iny
- pla
- clc
- adc #221
- sta hud,y
- rts
+}
 *=$1000
 .import binary "automap.bin"
 *=$1800
@@ -926,8 +968,10 @@ showmap:
  .for(var i=0;i<4;i++) {
  lda $d800+i*256,x
  sta $c000+i*256,x
+ lda $0400+i*256,x
+ sta $c800+i*256,x
  lda $1000+i*256,x
- sta $3c00+i*256,x
+ sta $0400+i*256,x
  lda $1400+i*256,x
  sta $d800+i*256,x
  }
@@ -945,19 +989,17 @@ showmap:
  tay
  lda #4
  sta (ptr),y
- lda #$f8
- sta $d018
 !:
  lda $dc01
  and #16
  beq !-
- lda #$18
- sta $d018
  ldx #0
 !:
  .for(var i=0;i<4;i++) {
  lda $c000+i*256,x
  sta $d800+i*256,x
+ lda $c800+i*256,x
+ sta $0400+i*256,x
  }
  inx
  bne !-
@@ -966,6 +1008,7 @@ showmap:
  rts
 maplo: .fill 24,<($d800+46+i*40)
 maphi: .fill 24,>($d800+46+i*40)
+*=$3d00
 lights:
  ldy col
  lda $0428,y
@@ -1114,3 +1157,24 @@ faceHigh: .fill 9,>(faces+i*64)
 faceColor: .byte 10,10,10,10,2,10,10,2,2
 *=$1dc0
 faces: .import binary "faces.bin"
+
+
+*=$1ae6
+number:
+ ldx #221
+!:
+ cmp #10
+ bcc !+
+ sbc #10
+ inx
+ bne !-
+!:
+ pha
+ txa
+ sta hud,y
+ iny
+ pla
+ clc
+ adc #221
+ sta hud,y
+ rts

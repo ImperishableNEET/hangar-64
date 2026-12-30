@@ -93,6 +93,8 @@ function graphics(get,put){
   put(cursor,s);cursor+=s.length
  }
  ;['STFST00','STFST01','STFST02','STFKILL0','STFOUCH0','STFEVL0','STFST20','STFST40','STFDEAD0'].forEach((k,i)=>put(0x1dc0+64*i,sprite(k)))
+ put(0x2b80,sprite('POSSB1'));put(0x2bc0,sprite('TROOB1'))
+ ;['POSSC1','TROOC1','POSSE1','TROOE1'].forEach((k,i)=>put(0x3c00+64*i,sprite(k)))
  const chars=bytes(1888);chars.fill(85,16,32)
  const c=canvas(8,8);c.font='bold 10px monospace'
  Array.from(' ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/.-!%').forEach((ch,j)=>{
