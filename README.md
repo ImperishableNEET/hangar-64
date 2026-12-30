@@ -2,32 +2,40 @@
 
 [**Play Stock**](https://imperishableneet.github.io/hangar-64/pages/#stock) · [**Play EasyFlash**](https://imperishableneet.github.io/hangar-64/pages/#easyflash)
 
-**Doom E1M1 on a Commodore 64** · Imperishable_NEET · v0.3
+**Doom E1M1 on a Commodore 64** · Imperishable_NEET · v0.4
 
-<p align="center"><img src="media/browser-title.png" width="576" alt="Hangar 64 title screen in the browser player, dedicated to the Angry Video Game Nerd"></p>
+<p align="center"><img src="media/title-v04.png" width="576" alt="Hangar 64 title screen in the browser player, dedicated to the Angry Video Game Nerd"></p>
 
 What can a 6510 and three SID voices do with the first level of Doom? Hangar 64 turns a local copy of `doom.wad` into two playable C64 programs. Both trace the walls in real time. The cartridge spends its extra storage on finer texture detail and more steps between near and distant walls.
 
 | Stock · 64 KB | EasyFlash · banked cartridge |
 |:--:|:--:|
-| ![Stock gameplay in the starting room](media/stock-v03.png) | ![EasyFlash gameplay by the blue carpet](media/easyflash-v03.png) |
+| ![Stock gameplay in the starting room](media/stock-v04.png) | ![EasyFlash gameplay by the blue carpet](media/easyflash-v04.png) |
+| ![Stock slime crossing](media/stock-slime-v04.png) | ![EasyFlash slime crossing](media/easyflash-slime-v04.png) |
 | ![Stock enemy animation](media/stock-v03.gif) | ![EasyFlash enemy animation](media/easyflash-v03.gif) |
+| [Watch Stock with SID audio](https://github.com/ImperishableNEET/hangar-64/releases/download/v0.4/Hangar64-stock.mp4) | [Watch EasyFlash with SID audio](https://github.com/ImperishableNEET/hangar-64/releases/download/v0.4/Hangar64-easyflash.mp4) |
 | 8 texture columns × 16 wall scales | 16 texture columns × 48 wall scales |
 
-[Build the game](#build-the-game) · [Controls](#controls) · [Prototypes](#prototypes) · [Release](https://github.com/ImperishableNEET/hangar-64/releases/tag/v0.3)
+[Build the game](#build-the-game) · [Controls](#controls) · [Prototypes](#prototypes) · [Release](https://github.com/ImperishableNEET/hangar-64/releases/tag/v0.4)
 
 ## Enemy animation and performance
 
 Zombies and imps cycle through three walking poses. The attacking enemy winds up and fires while the others keep moving. Doomguy's nine expressions respond to combat, pickups and health.
 
-The renderer keeps the ray's X position in a register, skips repeated cell reads and reuses the view until the camera, turning mode or world changes. It also skips redundant color and HUD writes. A raster timer limits cached updates to one every two video frames.
+The camera cache now tracks position, angle and turning mode. During turns, the renderer writes paired columns directly. It skips unchanged wall strips when texture, bank, floor treatment and shade match.
 
-| Stock, 659 scripted updates | Previous build | v0.3 |
-| --- | ---: | ---: |
-| Average CPU cycles | 44,149 | 38,368 |
-| Slowest update | 94,778 | 80,484 |
+### Sol’s VICE 3.10 benchmarks
 
-The screen, color RAM, map and tracked game state matched on every update. The GIFs show the new sprite animation in VICE.
+Each cell shows elapsed C64 cycles per update from v0.3 to v0.4. Sol measured successive game ticks in PAL x64sc, including raster waits, interrupts and VIC-II bus contention.
+
+| Workload | Edition | Mean cycles | Worst update |
+| --- | --- | ---: | ---: |
+| Full route · 658 intervals | Stock | 46,376 → 45,711 | 95,858 → 95,705 |
+| Full route · 658 intervals | EasyFlash | 46,286 → 46,040 | 95,920 → 95,775 |
+| Turns and pauses · 210 intervals | Stock | 41,315 → 40,006 | 105,633 → 98,827 |
+| Turns and pauses · 210 intervals | EasyFlash | 41,315 → 39,989 | 105,613 → 95,371 |
+
+The mixed workload averaged about 3.2% fewer cycles in both editions. The first sustained turn peaked about 3% higher. Both editions finished with 70 health and seven kills. Separate py65 comparisons matched the display and tracked game state on all 659 updates per edition.
 
 ## Play in your browser
 
@@ -85,7 +93,7 @@ From the blue carpet, head northeast. Cross the computer room eastward, then tur
 - [The SID player](src/extras.asm) fits a two-voice arrangement of the full 96-second D_E1M1 sequence into two 1 KB event streams. [Six raster-timed effects](src/effects.asm) share the remaining voice.
 - [The route test](src/route.py) feeds controls to the assembled Stock code in py65. Add `--test` to build `stockdemo.prg` and `demo.crt` for hands-off playback in VICE.
 
-Both replays reached the exit in PAL VICE 3.10 with 70 health and 7 of 11 enemies killed. The py65 cycle counts exclude raster waits, interrupt handling, input polling and VIC-II bus contention. Physical hardware remains untested.
+Both replays reached the exit in PAL VICE 3.10 with 70 health and 7 of 11 enemies killed. Physical hardware remains untested.
 
 ## Prototypes
 

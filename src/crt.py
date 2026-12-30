@@ -1,6 +1,6 @@
 from pathlib import Path
 import struct
-b=bytearray(b'C64 CARTRIDGE   '+struct.pack('>IHHBB',64,256,32,1,0)+bytes(6)+b'HANGAR 64 V03'.ljust(32,b'\0'))
+b=bytearray(b'C64 CARTRIDGE   '+struct.pack('>IHHBB',64,256,32,1,0)+bytes(6)+b'HANGAR 64 V04'.ljust(32,b'\0'))
 def chip(i,a,data):
  assert len(data)==8192
  b.extend(b'CHIP'+struct.pack('>IHHHH',8208,2,i,a,8192)+data)

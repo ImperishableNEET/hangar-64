@@ -290,31 +290,128 @@ shade:
  lda #14
 !:
  rts
-nextcol:
- inc col
- lda $30
- bne !+
- rts
-!:
- ldx col
- cpx #18
- bcc pair
- cpx #23
- bcs pair
- rts
-pair:
- lda #255
- sta colors,x
- .for(var i=0;i<20;i++){
- lda $0400-1+i*40,x
- sta $0400+i*40,x
- lda $d800-1+i*40,x
- sta $d800+i*40,x
- }
- inc col
-single:
+// Expand the assembled single-column rows into RAM once at restart.
+// LDA (ptr),Y / STA screen,X / INY gains STA screen+1,X per row.
+// Screen row starts are multiples of eight, so +1 cannot cross a page.
+.label drawPair=$c600
+buildPair:
+ ldx #0
+ ldy #0
+!row:
+ lda #5
+ sta temp
+!copy:
+ lda drawSingle,x
+ sta drawPair,y
+ inx
+ iny
+ dec temp
+ bne !copy-
+ lda #$9d
+ sta drawPair,y
+ lda drawPair-2,y
+ clc
+ adc #1
+ sta drawPair+1,y
+ lda drawPair-1,y
+ sta drawPair+2,y
+ lda #$c8
+ sta drawPair+3,y
+ tya
+ clc
+ adc #4
+ tay
+ inx
+ cpx #20*6
+ bne !row-
+ lda #$60
+ sta drawPair,y
  rts
 
+// The strip pointer is only unique within a material bank. Preserve
+// all three parts, floor override and the final shade for each source.
+// Bit 7 of the shade marks a paired draw. Its second slot is invalid.
+.label cachedLo=$cc00
+.label cachedHi=$cc40
+.label cachedTile=$cc80
+.label cachedFloor=$ccc0
+.label paired=row
+.label shadeKey=row+1
+drawStrip:
+ ldx col
+ lda $30
+ beq !+
+ cpx #18
+ bcc !pair+
+ cpx #22
+ bcs !pair+
+ lda #0
+ beq !+
+!pair:
+ lda #128
+!:
+ sta paired
+ ldy tile
+ jsr shade
+ ora paired
+ sta shadeKey
+ cmp colors,x
+ bne fillTint
+ lda ptr
+ cmp cachedLo,x
+ bne changedStrip
+ lda ptr+1
+ cmp cachedHi,x
+ bne changedStrip
+ lda tile
+ cmp cachedTile,x
+ bne changedStrip
+ lda floor
+ cmp cachedFloor,x
+ beq advanceStrip
+changedStrip:
+ // A different wall can expose pixels covered by the old floor.
+ lda cachedFloor,x
+ beq writeStrip
+fillTint:
+ lda shadeKey
+ sta colors,x
+ and #15
+ jsr fillColumn
+ bit paired
+ bpl writeStrip
+ inx
+ jsr fillColumn
+ lda #255
+ sta colors,x
+ dex
+writeStrip:
+ lda ptr
+ sta cachedLo,x
+ lda ptr+1
+ sta cachedHi,x
+ lda tile
+ sta cachedTile,x
+ lda floor
+ sta cachedFloor,x
+ ldy #0
+ bit paired
+ bmi !pair+
+ jsr drawSingle
+ jsr overlays
+ jmp advanceStrip
+!pair:
+ jsr drawPair
+ jsr overlays
+ inx
+ jsr overlays
+advanceStrip:
+ inc col
+ bit paired
+ bpl !+
+ inc col
+!:
+ rts
 
 *=$1b90
 pitch: .import binary "pitch.bin"
@@ -343,11 +440,12 @@ dirty:
  lda #255
  sta view
  rts
+// Only px, py, fx, fy and dir are persistent. rx is ray scratch.
 viewChanged:
  lda $30
  cmp view+6
  bne changed
- ldx #5
+ ldx #4
 !:
  lda px,x
  cmp view,x
@@ -359,7 +457,7 @@ viewChanged:
 changed:
  lda $30
  sta view+6
- ldx #5
+ ldx #4
 !:
  lda px,x
  sta view,x

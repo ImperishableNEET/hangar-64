@@ -145,6 +145,7 @@ restart:
  inx
  cpx #192
  bne !-
+ jsr buildPair
  jsr invalidate
  lda #255
  sta lastFace
@@ -405,61 +406,7 @@ u:
  adc #0
  sta ptr+1
  }
- ldx col
- ldy #0
- .for(var i=0;i<20;i++){
- lda (ptr),y
- sta $0400+i*40,x
- iny
- }
- ldy tile
- jsr shade
- cmp colors,x
- beq sameTint
- sta colors,x
- .for(var i=0;i<20;i++){
- sta $d800+i*40,x
- }
-sameTint:
- ldy floor
- bne !+
- jmp nofloor
-!:
- cpy #10
- bne !+
- lda #10
- bne acidcolor
-!:
- cpy #11
- bne !+
- lda #15
- bne acidcolor
-!:
- cpy #9
- beq acid
- lda #14
- bne acidcolor
-acid:
- lda #13
-acidcolor:
- sta temp
- lda #255
- sta colors,x
- .for(var i=11;i<20;i++){
- lda $0400+i*40,x
- cmp #4
- bcs !skip+
- lda #236
- sta $0400+i*40,x
- lda temp
- sta $d800+i*40,x
-!skip:
- }
-!:
-
-nofloor:
- jsr lights
- jsr nextcol
+ jsr drawStrip
  lda col
  cmp #36
  beq !+
@@ -473,8 +420,7 @@ nofloor:
  lda #2
 !:
  sta $d800+379
- lda #255
- sta colors+19
+ // The crosshair is reapplied after every render, even on a cache hit.
 displayActors:
  lda #0
  sta seen
@@ -900,6 +846,55 @@ panel:
  sta $d001
  sta $d003
  jmp updateHud
+drawSingle:
+ .for(var i=0;i<20;i++){
+ lda (ptr),y
+ sta $0400+i*40,x
+ iny
+ }
+ rts
+fillColumn:
+ .for(var i=0;i<20;i++){
+ sta $d800+i*40,x
+ }
+ rts
+overlays:
+ ldy floor
+ bne !+
+ jmp nofloor
+!:
+ cpy #10
+ bne !+
+ lda #10
+ bne acidcolor
+!:
+ cpy #11
+ bne !+
+ lda #15
+ bne acidcolor
+!:
+ cpy #9
+ beq acid
+ lda #14
+ bne acidcolor
+acid:
+ lda #13
+acidcolor:
+ sta temp
+ .for(var i=11;i<20;i++){
+ lda $0400+i*40,x
+ cmp #4
+ bcs !skip+
+ lda #236
+ sta $0400+i*40,x
+ lda temp
+ sta $d800+i*40,x
+!skip:
+ }
+!:
+
+nofloor:
+ jmp lights
 *=$bfa4
 .pseudopc $c564 {
 updateHud:
@@ -1009,9 +1004,10 @@ showmap:
 maplo: .fill 24,<($d800+46+i*40)
 maphi: .fill 24,>($d800+46+i*40)
 *=$3d00
+// Both targets use the source column for the lamp mask.
 lights:
  ldy col
- lda $0428,y
+ lda $0428,x
  cmp #254
  bne !+
  cpy #9
@@ -1024,9 +1020,9 @@ lights:
  bcs !+
 lamp:
  lda #255
- sta $0428,y
+ sta $0428,x
 !:
- lda $04c8,y
+ lda $04c8,x
  cmp #254
  bne !+
  cpy #16
@@ -1034,7 +1030,7 @@ lamp:
  cpy #24
  bcs !+
  lda #255
- sta $04c8,y
+ sta $04c8,x
 !:
  rts
 .import source "extras.asm"
